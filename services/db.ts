@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { supabase } from '../utils/supabase';
 import { Equipment, RentalRequest, RegisteredUser, RequestStatus, EquipmentStatus } from '../types';
 
 // ============================================
