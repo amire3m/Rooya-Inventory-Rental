@@ -39,6 +39,7 @@ import Modal from './components/Modal';
 import TemplateEditorComponent from './components/TemplateEditor';
 import { generateCommitmentLetterPDF } from './services/pdfService';
 import { vazirmatnFontBase64, vazirmatnBoldBase64 } from './services/fontData';
+import { db } from './services/db';
 // SCR Jalali/Gregorian converter functions - placeholder
 const gregorian_jalali_dummy = true;
 
@@ -121,37 +122,46 @@ const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<RegisteredUser | null>(() => {
     try { const saved = localStorage.getItem('currentUser'); return saved ? JSON.parse(saved) : null; } catch { return null; }
   });
-  const [registeredUsers, setRegisteredUsers] = useState<RegisteredUser[]>(() => {
-    const saved = localStorage.getItem('registeredUsers');
-    if (saved) return JSON.parse(saved);
-    const defaultAdmin: RegisteredUser = {
-      id: 'admin_default', fullName: 'ادمین سیستم', studentId: 'admin',
-      password: '123456', department: 'تلویزیون', contactNumber: '09120000000',
-      email: 'admin@irib.ac.ir', role: UserRole.Admin
-    };
-    return [defaultAdmin];
-  });
-  const [equipment, setEquipment] = useState<Equipment[]>(() => {
-    const savedEquipment = localStorage.getItem('equipment');
-    return savedEquipment ? JSON.parse(savedEquipment) : INITIAL_EQUIPMENT;
-  });
-  const [rentalRequests, setRentalRequests] = useState<RentalRequest[]>(() => {
-    const savedRequests = localStorage.getItem('rentalRequests');
-    return savedRequests ? JSON.parse(savedRequests) : INITIAL_RENTAL_REQUESTS;
-  });
+  const [registeredUsers, setRegisteredUsers] = useState<RegisteredUser[]>([]);
+  const [equipment, setEquipment] = useState<Equipment[]>([]);
+  const [rentalRequests, setRentalRequests] = useState<RentalRequest[]>([]);
   const [systemMessage, setSystemMessage] = useState<{ type: 'success' | 'error' | 'info', text: string } | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Load data from Supabase on mount
+  useEffect(() => {
+    async function loadData() {
+      setIsLoading(true);
+      const [users, eq, reqs] = await Promise.all([
+        db.getUsers(),
+        db.getEquipment(),
+        db.getRequests(),
+      ]);
+      setRegisteredUsers(users);
+      setEquipment(eq);
+      setRentalRequests(reqs);
+      setIsLoading(false);
+    }
+    loadData();
+  }, []);
 
   useEffect(() => {
-    localStorage.setItem('registeredUsers', JSON.stringify(registeredUsers));
+    if (registeredUsers.length > 0) {
+      localStorage.setItem('registeredUsers', JSON.stringify(registeredUsers));
+    }
   }, [registeredUsers]);
 
 
   useEffect(() => {
-    localStorage.setItem('equipment', JSON.stringify(equipment));
+    if (equipment.length > 0) {
+      localStorage.setItem('equipment', JSON.stringify(equipment));
+    }
   }, [equipment]);
 
   useEffect(() => {
-    localStorage.setItem('rentalRequests', JSON.stringify(rentalRequests));
+    if (rentalRequests.length > 0) {
+      localStorage.setItem('rentalRequests', JSON.stringify(rentalRequests));
+    }
   }, [rentalRequests]);
 
   useEffect(() => {
@@ -179,8 +189,8 @@ const App: React.FC = () => {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  const handleLogin = (studentId: string, password: string): boolean => {
-    const user = registeredUsers.find(u => u.studentId === studentId && u.password === password);
+  const handleLogin = async (studentId: string, password: string): Promise<boolean> => {
+    const user = await db.findUser(studentId, password);
     if (!user) return false;
     setCurrentUser(user);
     localStorage.setItem('currentUser', JSON.stringify(user));
@@ -205,11 +215,12 @@ const App: React.FC = () => {
   const studentRequests = useMemo(() => rentalRequests.filter(req => req.studentId === 'current_student_placeholder_id'), [rentalRequests]); // Placeholder ID
   const pendingAdminRequestsCount = useMemo(() => rentalRequests.filter(req => req.status === RequestStatus.Pending).length, [rentalRequests]);
 
-  const handleUpdateRequestStatus = (requestId: string, newStatus: RequestStatus, adminNotes?: string, actualStartDate?: string, actualEndDate?: string) => {
+  const handleUpdateRequestStatus = async (requestId: string, newStatus: RequestStatus, adminNotes?: string, actualStartDate?: string, actualEndDate?: string) => {
     let equipmentChanges: Array<{ id: string, newEqStatus: EquipmentStatus }> = [];
+    let updatedRequest: RentalRequest | null = null;
 
-    setRentalRequests(prevRequests => 
-        prevRequests.map(req => {
+    setRentalRequests(prevRequests => {
+        const newRequests = prevRequests.map(req => {
             if (req.id === requestId) {
                 const newHistoryEntry = { status: newStatus, date: new Date().toISOString(), changedBy: UserRole.Admin, notes: adminNotes };
                 const updatedReq = {
@@ -221,7 +232,6 @@ const App: React.FC = () => {
                 if (actualStartDate) updatedReq.actualStartDate = actualStartDate;
                 if (actualEndDate) updatedReq.actualEndDate = actualEndDate;
 
-                // Determine equipment status changes needed
                 if (newStatus === RequestStatus.Delivered) {
                     updatedReq.requestedEquipment.forEach(reqEq => {
                         equipmentChanges.push({ id: reqEq.id, newEqStatus: EquipmentStatus.Rented });
@@ -231,28 +241,39 @@ const App: React.FC = () => {
                         equipmentChanges.push({ id: reqEq.id, newEqStatus: EquipmentStatus.Available });
                     });
                 }
-                // Note: More complex logic might be needed for Rejected/Cancelled to revert equipment status
-                // if it was the *only* reason the equipment was Rented. For now, this is simplified.
+                updatedRequest = updatedReq;
                 return updatedReq;
             }
             return req;
-        })
-    );
+        });
+        return newRequests;
+    });
+
+    // Save to Supabase
+    if (updatedRequest) {
+        await db.updateRequest(updatedRequest);
+    }
 
     if (equipmentChanges.length > 0) {
-        setEquipment(prevEquipment =>
-            prevEquipment.map(eq => {
-                const change = equipmentChanges.find(c => c.id === eq.id);
-                if (change) {
-                    return {
-                        ...eq,
-                        status: change.newEqStatus,
-                        history: [...(eq.history || []), { status: change.newEqStatus, date: new Date().toISOString(), notes: `Status changed due to request ${requestId}` }]
-                    };
-                }
-                return eq;
-            })
-        );
+        const newEquipment = equipment.map(eq => {
+            const change = equipmentChanges.find(c => c.id === eq.id);
+            if (change) {
+                return {
+                    ...eq,
+                    status: change.newEqStatus,
+                    history: [...(eq.history || []), { status: change.newEqStatus, date: new Date().toISOString(), notes: `Status changed due to request ${requestId}` }]
+                };
+            }
+            return eq;
+        });
+        setEquipment(newEquipment);
+        // Save equipment changes to Supabase
+        for (const eq of newEquipment) {
+            const change = equipmentChanges.find(c => c.id === eq.id);
+            if (change) {
+                await db.updateEquipment(eq);
+            }
+        }
     }
     showMessage('success', UI_TEXTS.statusUpdatedSuccessfully);
   };
@@ -334,7 +355,8 @@ const App: React.FC = () => {
       case ROUTES.LOGIN:
         return <LoginPage onLogin={handleLogin} onNavigate={navigate} />;
       case ROUTES.REGISTER:
-        return <RegisterPage registeredUsers={registeredUsers} onRegister={(user) => {
+        return <RegisterPage registeredUsers={registeredUsers} onRegister={async (user) => {
+          await db.addUser(user);
           setRegisteredUsers(prev => [...prev, user]);
           showMessage('success', UI_TEXTS.registerSuccess);
           navigate(ROUTES.LOGIN);
@@ -347,7 +369,7 @@ const App: React.FC = () => {
                   availableEquipment={equipment.filter(e => e.status === EquipmentStatus.Available || e.status === EquipmentStatus.Rented)}
                   allEquipment={equipment}
                   rentalRequests={rentalRequests}
-                  onSubmit={(newRequest) => {
+                  onSubmit={async (newRequest) => {
                     const newId = `req${rentalRequests.length + 1 + Date.now()}`;
                     const finalNewRequest = {
                         ...newRequest,
@@ -361,6 +383,7 @@ const App: React.FC = () => {
                         status: RequestStatus.Pending,
                         history: [{ status: RequestStatus.Pending, date: new Date().toISOString(), changedBy: UserRole.Student }]
                     };
+                    await db.addRequest(finalNewRequest);
                     setRentalRequests(prev => [...prev, finalNewRequest]);
                     showMessage('success', UI_TEXTS.requestSubmittedSuccessfully);
                     navigate(ROUTES.STUDENT_DASHBOARD);
@@ -385,17 +408,20 @@ const App: React.FC = () => {
         if (userRole !== UserRole.Admin) { navigate(ROUTES.LOGIN); return <LoginPage onLogin={handleLogin} onNavigate={navigate} />; }
         return <AdminEquipmentManagement
                   equipment={equipment}
-                  onAddEquipment={(newEq) => {
-                    setEquipment(prev => [...prev, { ...newEq, id: `eq${prev.length + 1 + Date.now()}`, history: [{status: newEq.status, date: new Date().toISOString()}] }]);
+                  onAddEquipment={async (newEq) => {
+                    const newEquipment = { ...newEq, id: `eq${Date.now()}`, history: [{status: newEq.status, date: new Date().toISOString()}] };
+                    await db.addEquipment(newEquipment);
+                    setEquipment(prev => [...prev, newEquipment]);
                     showMessage('success', UI_TEXTS.equipmentAddedSuccessfully);
                   }}
-                  onUpdateEquipment={(updatedEq) => {
-                    setEquipment(prev => prev.map(eq => eq.id === updatedEq.id ? {...updatedEq, history: [...(eq.history || []), {status: updatedEq.status, date: new Date().toISOString(), notes: "ویرایش توسط ادمین"}]} : eq));
+                  onUpdateEquipment={async (updatedEq) => {
+                    const updated = {...updatedEq, history: [...(updatedEq.history || []), {status: updatedEq.status, date: new Date().toISOString(), notes: "ویرایش توسط ادمین"}]};
+                    await db.updateEquipment(updated);
+                    setEquipment(prev => prev.map(eq => eq.id === updated.id ? updated : eq));
                     showMessage('success', UI_TEXTS.equipmentUpdatedSuccessfully);
                   }}
-                  onDeleteEquipment={(eqId) => {
-                    // Check if equipment is in any active rental request
-                     const isInActiveRequest = rentalRequests.some(req =>
+                  onDeleteEquipment={async (eqId) => {
+                    const isInActiveRequest = rentalRequests.some(req =>
                         req.requestedEquipment.some(reqEq => reqEq.id === eqId) &&
                         (req.status === RequestStatus.Approved || req.status === RequestStatus.Delivered)
                     );
@@ -403,6 +429,7 @@ const App: React.FC = () => {
                         showMessage('error', "این تجهیز در یک درخواست فعال قرار دارد و قابل حذف نیست.");
                         return;
                     }
+                    await db.deleteEquipment(eqId);
                     setEquipment(prev => prev.filter(eq => eq.id !== eqId));
                     showMessage('success', UI_TEXTS.equipmentDeletedSuccessfully);
                   }}
