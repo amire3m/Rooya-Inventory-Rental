@@ -129,3 +129,13 @@ npm run preview
 ---
 
 <p align="center">ساخته شده با ❤️ برای دانشجویان دانشگاه صدا و سیما</p>
+
+---
+
+## 👤 سازنده
+
+**AmirHossein Esmaeilbeigi (amire3m)** — Television Director, Film Editor, Musician, Developer — Tehran, Iran.
+
+- 🌐 وب‌سایت رسمی: https://amire3m.github.io
+- 📸 اینستاگرام: https://www.instagram.com/amire3m/
+- ▶️ یوتیوب: https://www.youtube.com/@amire3m
