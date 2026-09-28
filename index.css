@@ -1,2 +1,7 @@
 @import "tailwindcss";
 @import "react-modern-calendar-datepicker/lib/DatePicker.css";
+
+/* Keep the date picker (library sets z-index:100) below the fixed site header (z-40) */
+.DatePicker {
+  z-index: 30;
+}

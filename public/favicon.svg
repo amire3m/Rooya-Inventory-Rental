@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="7" fill="#0B3D91"/>
+  <!-- camera body -->
+  <path d="M9 12 H11 L13 9 H19 L21 12 H23 C24.1 12 25 12.9 25 14 V22 C25 23.1 24.1 24 23 24 H9 C7.9 24 7 23.1 7 22 V14 C7 12.9 7.9 12 9 12 Z" fill="white"/>
+  <!-- lens outer -->
+  <circle cx="16" cy="18" r="5.2" fill="#0B3D91"/>
+  <circle cx="16" cy="18" r="4.5" fill="white" stroke="#0B3D91" stroke-width="0.6"/>
+  <circle cx="16" cy="18" r="2.6" fill="#0B3D91"/>
+  <circle cx="16.5" cy="17" r="0.9" fill="white" opacity="0.9"/>
+  <!-- small viewfinder dot -->
+  <circle cx="22" cy="14.3" r="1.15" fill="#FFC400" stroke="#0B3D91" stroke-width="0.4"/>
+</svg>

@@ -1,5 +1,5 @@
 
-import { Equipment, EquipmentStatus, EquipmentType, RentalRequest, RequestStatus, UserRole } from './types';
+import { Equipment, EquipmentStatus, EquipmentType, RentalRequest, RequestStatus, RequestType, UserRole } from './types';
 
 export const APP_NAME = 'سامانه اجاره تجهیزات دانشجویی';
 export const ORG_NAME = 'دانشگاه صدا و سیما – بخش تولید دانشجویی';
@@ -9,14 +9,42 @@ export const IRIB_LIGHT_GRAY = '#F0F0F0';
 
 export const ROUTES = {
   HOME: '/',
+  LIVE: '/live',
   LOGIN: '/login',
   REGISTER: '/register',
   EQUIPMENT_LIST: '/equipment',
+  EQUIPMENT_DETAIL_BASE: '/equipment/',
   STUDENT_REQUEST: '/request',
   STUDENT_DASHBOARD: '/dashboard/student',
   ADMIN_DASHBOARD: '/dashboard/admin',
   ADMIN_EQUIPMENT: '/admin/equipment',
   ADMIN_TEMPLATE: '/admin/template',
+  ADMIN_USERS: '/admin/users',
+  ADMIN_KYC: '/admin/kyc',
+  ADMIN_REPORTS: '/admin/reports',
+  TECH_EQUIPMENT: '/tech/equipment',
+  PROFILE: '/profile',
+};
+
+export const KYC_SENTENCES: string[] = [
+  'من {{fullName}} به شماره دانشجویی {{studentId}}، عضو تولید دانشجویی دانشگاه صدا و سیما هستم',
+  'به نام تولید دانشجویی، من {{fullName}} شماره {{studentId}} متعهد به حفظ امانت تجهیزات هستم',
+  'شبکه رویا صدای خلاقیت ماست — من {{fullName}} به شماره {{studentId}}',
+  'من {{fullName}} دانشجوی تولید دانشجویی، به شبکه رویا افتخار می‌کنم — شماره {{studentId}}',
+  'تولید دانشجویی دانشگاه صدا و سیما، خانه ما — من {{fullName}} {{studentId}}',
+  'به افتخار شبکه رویا، من {{fullName}} شماره دانشجویی {{studentId}} امانت‌دارم',
+];
+
+export const fillKycSentence = (template: string, fullName: string, studentId: string): string =>
+  template.replaceAll('{{fullName}}', fullName || '...').replaceAll('{{studentId}}', studentId || '...');
+
+export const equipmentDetailRoute = (id: string) => `/equipment/${encodeURIComponent(id)}`;
+export const equipmentIdFromRoute = (path: string): string | null => {
+  const base = ROUTES.EQUIPMENT_DETAIL_BASE;
+  if (path.startsWith(base) && path.length > base.length) {
+    try { return decodeURIComponent(path.slice(base.length).split('/')[0]); } catch { return null; }
+  }
+  return null;
 };
 
 export const UI_TEXTS = {
@@ -29,6 +57,14 @@ export const UI_TEXTS = {
   loginAsStudent: 'ورود دانشجو',
   loginAsAdmin: 'ورود ادمین',
   equipmentListTitle: 'لیست تجهیزات',
+  equipmentDetailTitle: 'مشخصات تجهیز',
+  equipmentNotFound: 'تجهیز موردنظر یافت نشد.',
+  backToEquipmentList: 'بازگشت به لیست تجهیزات',
+  viewDetails: 'مشاهده جزئیات',
+  relatedEquipment: 'تجهیزات مرتبط',
+  rentalCountLabel: 'تعداد دفعات اجاره',
+  requestThisEquipment: 'درخواست این تجهیز',
+  loginToRequest: 'برای ثبت درخواست وارد شوید',
   searchPlaceholder: 'جستجوی تجهیزات...',
   filterByType: 'فیلتر بر اساس نوع',
   filterByBrand: 'فیلتر بر اساس برند',
@@ -119,6 +155,105 @@ export const UI_TEXTS = {
   loginFailed: 'شماره دانشجویی یا رمز عبور اشتباه است.',
   studentIdExists: 'این شماره دانشجویی قبلاً ثبت‌نام کرده است.',
   adminDefaultPassword: '123456',
+  userManagementTitle: 'مدیریت کاربران سامانه',
+  changePasswordTitle: 'تغییر رمز عبور',
+  currentPassword: 'رمز عبور فعلی',
+  newPassword: 'رمز عبور جدید',
+  confirmNewPassword: 'تکرار رمز عبور جدید',
+  passwordChangedSuccessfully: 'رمز عبور با موفقیت تغییر کرد.',
+  passwordChangeFailed: 'تغییر رمز ناموفق بود. رمز فعلی را بررسی کنید.',
+  accountStatus: 'وضعیت حساب',
+  activeAccount: 'فعال',
+  inactiveAccount: 'غیرفعال',
+  resetUserPasswordAction: 'ریست رمز',
+  deleteUserAction: 'حذف کاربر',
+  roleLabel: 'نقش',
+  userUpdatedSuccessfully: 'اطلاعات کاربر بروزرسانی شد.',
+  passwordResetSuccessfully: 'رمز عبور کاربر تغییر کرد.',
+  userDeletedSuccessfully: 'کاربر حذف شد.',
+  noUsersFound: 'هیچ کاربری یافت نشد.',
+  deliveryChecklist: 'چک‌لیست تحویل',
+  returnChecklist: 'چک‌لیست استرداد',
+  conditionLabel: 'وضعیت ظاهری',
+  accessoriesLabel: 'لوازم جانبی همراه',
+  penaltyDamage: 'خسارت',
+  penaltyLate: 'دیرکرد',
+  penaltiesTitle: 'خسارت‌ها و جرایم',
+  addPenaltyAction: 'افزودن خسارت/جریمه',
+  amountLabel: 'مبلغ (تومان)',
+  penaltyTypeLabel: 'نوع جریمه',
+  penaltyDescriptionLabel: 'شرح',
+  lateFeeNotice: (days: number) => `${days} روز تأخیر در بازگشت تجهیزات ثبت شده است.`,
+  lateFeeSuggestion: (days: number) => `پیشنهاد: دیرکرد ${days} روز`,
+  conflictErrorTitle: 'تداخل زمانی',
+  reportsTitle: 'گزارش‌ها و آمار',
+  exportExcel: 'خروجی اکسل',
+  totalRequestsLabel: 'کل درخواست‌ها',
+  pendingRequestsLabel: 'در انتظار بررسی',
+  activeRentalsLabel: 'در حال اجاره',
+  totalPenaltiesLabel: 'جمع جرایم (تومان)',
+  damageRateLabel: 'نرخ خسارت',
+  topEquipmentLabel: 'پرکاربردترین تجهیزات',
+  monthlyUsageLabel: 'روند ماهانه درخواست‌ها (۶ ماه اخیر)',
+  usageCountLabel: 'تعداد استفاده',
+  noReportsData: 'داده‌ای برای گزارش وجود ندارد.',
+  unitsTitle: 'واحدها و شماره سریال',
+  serialNumberLabel: 'شماره سریال',
+  addUnitAction: 'افزودن واحد',
+  unitStatusLabel: 'وضعیت واحد',
+  unitCountLabel: 'تعداد موجودی',
+  techEquipmentTitle: 'پنل مسئول فنی — وضعیت تجهیزات',
+  sendToMaintenance: 'ارسال به تعمیر',
+  markHealthy: 'تأیید سلامت و بازگشت',
+  roleWarehouse: 'انباردار',
+  roleTech: 'مسئول فنی',
+  requestTypeTitle: 'مسیر درخواست',
+  requestTypeApprovedPlan: 'طرح مصوب',
+  requestTypeClassProject: 'کار کلاسی / پروژه استاد',
+  requestTypeEvent: 'رویداد',
+  requestTypeHint: 'یکی از سه مسیر دریافت تجهیزات را انتخاب کنید.',
+  planCodeLabel: 'شماره / کد طرح مصوب',
+  planDocLabel: 'آپلود مصوبه طرح (الزامی)',
+  professorNameLabel: 'نام استاد',
+  courseNameLabel: 'نام درس / پروژه',
+  professorDocLabel: 'آپلود معرفی‌نامه / تأیید استاد (الزامی)',
+  eventOrgLabel: 'نام تشکل برگزارکننده',
+  eventLetterLabel: 'آپلود نامه تشکل (الزامی)',
+  culturalApprovalLabel: 'آپلود تأییدیه معاونت فرهنگی دانشگاه (الزامی)',
+  eventGuideNotice: 'درخواست‌های رویداد فقط با نامه تشکل و تأییدیه معاونت فرهنگی دانشگاه قابل ثبت است.',
+  requestTypeRequired: 'لطفاً مسیر درخواست را انتخاب کنید.',
+  supportingDocRequired: 'آپلود مدرک مربوط به مسیر انتخابی الزامی است.',
+  culturalApprovalRequired: 'برای مسیر رویداد، آپلود تأییدیه معاونت فرهنگی الزامی است.',
+  allRequestTypes: 'همه مسیرها',
+  unknownRequestType: 'نامشخص',
+  selectedFileLabel: 'فایل انتخاب شده',
+  // KYC
+  kycTitle: 'احراز هویت (KYC)',
+  kycStudentCardLabel: 'تصویر کارت دانشجویی (الزامی)',
+  kycIdDocLabel: 'مدرک شناسایی (شناسنامه یا کارت ملی) (الزامی)',
+  kycIdDocKindLabel: 'نوع مدرک شناسایی',
+  kycIdDocKindShenasnameh: 'شناسنامه',
+  kycIdDocKindMelli: 'کارت ملی',
+  kycVideoLabel: 'ویدئوی احراز هویت (الزامی)',
+  kycVideoHint: 'دوربین را روشن کنید و جمله زیر را واضح بخوانید (۵ تا ۱۰ ثانیه)',
+  kycVideoSentenceLabel: 'جمله احراز',
+  kycChangeSentence: 'جمله دیگر',
+  kycRecord: 'شروع ضبط',
+  kycStopRecord: 'توقف ضبط',
+  kycRetake: 'ضبط مجدد',
+  kycCameraOn: 'روشن کردن دوربین',
+  kycCameraOff: 'خاموش کردن دوربین',
+  kycStatusPending: 'در انتظار بررسی هویت',
+  kycStatusApproved: 'هویت تأیید شده',
+  kycStatusRejected: 'هویت رد شد',
+  kycAwaitingNotice: 'مدارک شما در انتظار تأیید ادمین است.',
+  kycApprovedNotice: 'هویت شما تأیید شده است.',
+  kycRejectedNotice: 'هویت شما رد شد. دلیل را ببینید و دوباره ارسال کنید.',
+  kycRejectionReasonLabel: 'دلیل رد',
+  kycQueueTitle: 'صف تأیید هویت (KYC)',
+  kycNoQueue: 'درخواستی در انتظار نیست.',
+  kycApprove: 'تأیید هویت',
+  kycReject: 'رد هویت',
 };
 
 export const INITIAL_EQUIPMENT: Equipment[] = [
@@ -205,6 +340,8 @@ export const INITIAL_RENTAL_REQUESTS: RentalRequest[] = [
     contactNumber: '09123456789',
     email: 'maryam.rezaei@example.com',
     projectTitle: 'مستند طبیعت',
+    requestType: RequestType.ApprovedPlan,
+    planCode: '1403-114',
     requestedEquipment: [{id: 'eq1', name:'دوربین Sony Alpha 7S III'}, {id: 'eq2', name: 'میکروفون Rode NTG5'}],
     proposedStartDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(), // 2 days from now
     proposedEndDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(), // 7 days from now
@@ -220,6 +357,9 @@ export const INITIAL_RENTAL_REQUESTS: RentalRequest[] = [
     contactNumber: '09129876543',
     email: 'ali.ahmadi@example.com',
     projectTitle: 'فیلم کوتاه داستانی',
+    requestType: RequestType.ClassProject,
+    professorName: 'استاد نمونه',
+    courseName: 'کارگردانی ۲',
     requestedEquipment: [{id: 'eq3', name: 'نور Aputure LS 600d Pro'}],
     proposedStartDate: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(), // 5 days ago
     proposedEndDate: new Date(Date.now() + 1 * 24 * 60 * 60 * 1000).toISOString(), // 1 day from now

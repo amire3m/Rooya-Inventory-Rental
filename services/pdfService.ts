@@ -68,6 +68,11 @@ export const generateCommitmentLetterPDF = (request: RentalRequest, equipment: E
     email: request.email,
     todayStr,
     appName: UI_TEXTS.appName,
+    requestType: request.requestType || '-',
+    planCode: request.planCode || '-',
+    professorName: request.professorName || '-',
+    courseName: request.courseName || '-',
+    eventOrgName: request.eventOrgName || '-',
   };
 
   const el = (id: string) => tmpl.elements.find(e => e.id === id);
@@ -166,6 +171,15 @@ export const generateCommitmentLetterPDF = (request: RentalRequest, equipment: E
   y += rowH;
   infoRow('ایمیل', request.email, lx);
   infoRow('عنوان پروژه', request.projectTitle || '-', rx);
+  y += rowH;
+  infoRow('مسیر درخواست', request.requestType || '-', lx);
+  {
+    const extra =
+      request.requestType === 'طرح مصوب' ? (request.planCode ? 'کد طرح: ' + request.planCode : '') :
+      request.requestType === 'کار کلاسی / پروژه استاد' ? [request.professorName, request.courseName].filter(Boolean).join(' — ') :
+      request.requestType === 'رویداد' ? (request.eventOrgName || '') : '';
+    infoRow('مشخصات مسیر', extra || '-', rx);
+  }
   y += rowH;
   infoRow('تاریخ درخواست', todayStr, lx);
   infoRow('مدت زمان پیشنهادی', `${formatDate(request.proposedStartDate)} الی ${formatDate(request.proposedEndDate)}`, rx);

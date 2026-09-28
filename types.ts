@@ -17,7 +17,19 @@ export enum RequestStatus {
 export enum UserRole {
   Student = 'دانشجو',
   Admin = 'ادمین',
+  Warehouse = 'انباردار',
+  Tech = 'مسئول فنی',
   Guest = 'مهمان',
+}
+
+export type UnitStatus = 'آزاد' | 'در اجاره' | 'در دست تعمیر' | 'خارج از سرویس';
+
+export interface EquipmentUnit {
+  id: string;
+  equipmentId: string;
+  serialNumber: string;
+  status: UnitStatus;
+  notes: string;
 }
 
 export enum EquipmentType {
@@ -50,6 +62,31 @@ export interface SelectedEquipmentInfo {
   name: string;
 }
 
+export type ItemCondition = 'سالم' | 'خسارت‌دار' | 'نقص فنی';
+
+export interface ChecklistItem {
+  id: string;
+  name: string;
+  condition: ItemCondition;
+  accessories: string;
+  notes?: string;
+  unitId?: string;
+  unitSerial?: string;
+}
+
+export interface Penalty {
+  type: 'خسارت' | 'دیرکرد';
+  description: string;
+  amount: number;
+  date: string;
+}
+
+export enum RequestType {
+  ApprovedPlan = 'طرح مصوب',
+  ClassProject = 'کار کلاسی / پروژه استاد',
+  Event = 'رویداد',
+}
+
 export interface RentalRequest {
   id: string;
   studentName: string;
@@ -58,6 +95,15 @@ export interface RentalRequest {
   contactNumber: string;
   email: string;
   projectTitle?: string;
+  requestType?: RequestType;
+  planCode?: string; // شماره/کد طرح مصوب
+  professorName?: string; // نام استاد (مسیر کلاسی)
+  courseName?: string; // نام درس/پروژه (مسیر کلاسی)
+  eventOrgName?: string; // نام تشکل (مسیر رویداد)
+  supportingDocFile?: File | null; // مدرک مسیر: مصوبه / معرفی‌نامه استاد / نامه تشکل
+  supportingDocFileName?: string;
+  culturalApprovalFile?: File | null; // تاییدیه معاونت فرهنگی (فقط رویداد)
+  culturalApprovalFileName?: string;
   requestedEquipment: SelectedEquipmentInfo[];
   proposedStartDate: string; // ISO String
   proposedEndDate: string; // ISO String
@@ -71,12 +117,21 @@ export interface RentalRequest {
   status: RequestStatus;
   requestDate: string; // ISO string for when the request was made
   history: Array<{ status: RequestStatus; date: string; changedBy: UserRole; notes?: string }>;
+  deliveryItems?: ChecklistItem[];
+  returnItems?: ChecklistItem[];
+  penalties?: Penalty[];
 }
 
 export interface User {
   id: string;
   name: string;
   role: UserRole;
+}
+
+export enum KycStatus {
+  Pending = 'در انتظار بررسی',
+  Approved = 'تأیید شده',
+  Rejected = 'رد شده',
 }
 
 export interface RegisteredUser {
@@ -88,6 +143,16 @@ export interface RegisteredUser {
   contactNumber: string;
   email: string;
   role: UserRole;
+  active?: boolean;
+  kycStatus?: KycStatus;
+  kycRejectionReason?: string;
+  kycIdDocKind?: 'shenasnameh' | 'melli';
+  kycStudentCardFileName?: string;
+  kycIdDocFileName?: string;
+  kycVideoFileName?: string;
+  kycSentenceId?: number;
+  kycSentenceText?: string;
+  kycSubmittedAt?: string;
 }
 
 export interface DateRange {
