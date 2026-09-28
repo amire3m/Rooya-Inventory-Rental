@@ -281,7 +281,7 @@ const App: React.FC = () => {
         return newRequests;
     });
 
-    // Save to Supabase
+    // Persist to backend API
     if (updatedRequest) {
         const result = await db.updateRequest(updatedRequest);
         if (!result.ok) {
@@ -308,7 +308,7 @@ const App: React.FC = () => {
             return eq;
         });
         setEquipment(newEquipment);
-        // Save equipment changes to Supabase
+        // Persist equipment changes to backend API
         for (const eq of newEquipment) {
             const change = equipmentChanges.find(c => c.id === eq.id);
             if (change) {
